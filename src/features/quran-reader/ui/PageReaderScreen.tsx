@@ -46,6 +46,9 @@ export function PageReaderScreen() {
   const insets = useSafeAreaInsets();
 
   const currentPage = parsePageNumber(params.number, 1);
+  const hasValidPageParam =
+    params.number !== undefined &&
+    !Number.isNaN(Number.parseInt(params.number, 10));
   const currentPageRef = React.useRef(currentPage);
 
   React.useEffect(() => {
@@ -64,8 +67,9 @@ export function PageReaderScreen() {
 
   // Save reading progress whenever page changes
   React.useEffect(() => {
+    if (!hasValidPageParam) return;
     updateReadingProgress(currentPage);
-  }, [currentPage, updateReadingProgress]);
+  }, [currentPage, hasValidPageParam, updateReadingProgress]);
 
   const headerTranslateY = useSharedValue(0);
   const headerOpacity = useSharedValue(1);
@@ -139,7 +143,7 @@ export function PageReaderScreen() {
 
   // Keyboard navigation for web
   React.useEffect(() => {
-    if (Platform.OS !== "web") return;
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't navigate if user is typing in an input
