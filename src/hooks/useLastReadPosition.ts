@@ -1,37 +1,60 @@
-import { ProgressRepository } from "@/entities/reading-progress/api/ProgressRepository";
+import {
+  ProgressRepository,
+  type ReadingPosition,
+} from "@/entities/reading-progress/api/ProgressRepository";
+import type { Surah } from "@/types/quran.types";
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useSurahs } from "./useSurahs";
+
+export const LAST_READ_POSITION_QUERY_KEY = ["last-read-position"] as const;
+
+const progressRepo = new ProgressRepository();
+
+function findSurahForPage(
+  surahs: Surah[] | undefined,
+  pageNumber: number | undefined,
+): Surah | null {
+  if (!surahs || pageNumber === undefined) return null;
+
+  return (
+    surahs.find((surah) => {
+      const [startStr, endStr] = surah.pages_range.split("-");
+      const start = Number.parseInt(startStr ?? "", 10);
+      const end = Number.parseInt(endStr ?? "", 10);
+      return (
+        Number.isFinite(start) &&
+        Number.isFinite(end) &&
+        pageNumber >= start &&
+        pageNumber <= end
+      );
+    }) ?? null
+  );
+}
 
 export function useLastReadPosition() {
   const { i18n, t } = useLingui();
   const isAr = i18n.locale === "ar";
+  const { data: surahs, isLoading: isSurahsLoading } = useSurahs();
 
-  const [lastRead, setLastRead] = useState<{ page_number: number } | null>(
-    null,
-  );
-  const [isLoading, setIsLoading] = useState(true);
-  const { data: surahs } = useSurahs();
+  const { data: lastRead = null, isLoading: isProgressLoading } =
+    useQuery<ReadingPosition | null>({
+      queryKey: LAST_READ_POSITION_QUERY_KEY,
+      queryFn: () => progressRepo.getLastReadPosition(),
+      staleTime: 0,
+      refetchOnMount: true,
+      networkMode: "always",
+    });
 
-  useEffect(() => {
-    const repo = new ProgressRepository();
-    repo
-      .getLastReadPosition()
-      .then(setLastRead)
-      .finally(() => setIsLoading(false));
-  }, []);
-
-  // Find surah name for the page
-  const foundSurah = lastRead && surahs
-      ? surahs.find((s) => {
-          const [start, end] = s.pages_range.split("-").map(Number);
-          return lastRead.page_number >= start && lastRead.page_number <= end;
-        })
-      : null;
+  const foundSurah = findSurahForPage(surahs, lastRead?.page_number);
 
   const surahName = foundSurah
-    ? (isAr ? foundSurah.name_arabic : foundSurah.name_simple)
+    ? isAr
+      ? foundSurah.name_arabic
+      : foundSurah.name_simple
     : t`The Noble Quran`;
+
+  const isLoading = isProgressLoading || (Boolean(lastRead) && isSurahsLoading);
 
   return { lastRead, surahName, isLoading };
 }

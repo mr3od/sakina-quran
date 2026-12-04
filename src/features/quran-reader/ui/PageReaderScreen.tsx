@@ -17,8 +17,8 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
-import { ProgressRepository } from "@/entities/reading-progress/api/ProgressRepository";
 import { useSurahs } from "@/hooks/useSurahs";
+import { useUpdateReadingProgress } from "@/hooks/useUpdateReadingProgress";
 import { parsePageNumber } from "@/shared/lib/quran-navigation";
 import { SettingsDrawer } from "../../../components/layout/SettingsDrawer"; // restore for web header
 import { toPageRoute } from "../app/quran-reader-route";
@@ -46,6 +46,9 @@ export function PageReaderScreen() {
   const insets = useSafeAreaInsets();
 
   const currentPage = parsePageNumber(params.number, 1);
+  const hasValidPageParam =
+    params.number !== undefined &&
+    !Number.isNaN(Number.parseInt(params.number, 10));
   const currentPageRef = React.useRef(currentPage);
 
   React.useEffect(() => {
@@ -60,11 +63,13 @@ export function PageReaderScreen() {
   const activeSurah = surahs?.find((s) => s.id === firstAyah?.sura_number);
   const juzNumber = pageData?.meta?.juz_number;
 
+  const { mutate: updateReadingProgress } = useUpdateReadingProgress();
+
   // Save reading progress whenever page changes
   React.useEffect(() => {
-    const repo = new ProgressRepository();
-    repo.updateLastReadPosition(currentPage).catch(console.error);
-  }, [currentPage]);
+    if (!hasValidPageParam) return;
+    updateReadingProgress(currentPage);
+  }, [currentPage, hasValidPageParam, updateReadingProgress]);
 
   const headerTranslateY = useSharedValue(0);
   const headerOpacity = useSharedValue(1);
@@ -138,7 +143,7 @@ export function PageReaderScreen() {
 
   // Keyboard navigation for web
   React.useEffect(() => {
-    if (Platform.OS !== "web") return;
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't navigate if user is typing in an input
