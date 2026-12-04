@@ -1,15 +1,48 @@
-import { ProgressRepository } from "@/entities/reading-progress/api/ProgressRepository";
-import { useCallback } from "react";
+import {
+  ProgressRepository,
+  type ReadingPosition,
+} from "@/entities/reading-progress/api/ProgressRepository";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { LAST_READ_POSITION_QUERY_KEY } from "./useLastReadPosition";
 
 export function useUpdateReadingProgress() {
-  const updateProgress = useCallback(async (pageNumber: number) => {
-    try {
-      const repo = new ProgressRepository();
-      await repo.updateLastReadPosition(pageNumber);
-    } catch (error) {
-      console.warn("Failed to update reading progress:", error);
-    }
-  }, []);
+  const queryClient = useQueryClient();
 
-  return updateProgress;
+  return useMutation({
+    mutationFn: (pageNumber: number) =>
+      new ProgressRepository().updateLastReadPosition(pageNumber),
+
+    onMutate: async (pageNumber: number) => {
+      await queryClient.cancelQueries({
+        queryKey: LAST_READ_POSITION_QUERY_KEY,
+      });
+
+      const previous = queryClient.getQueryData<ReadingPosition | null>(
+        LAST_READ_POSITION_QUERY_KEY,
+      );
+
+      queryClient.setQueryData<ReadingPosition | null>(
+        LAST_READ_POSITION_QUERY_KEY,
+        { page_number: pageNumber },
+      );
+
+      return { previous };
+    },
+
+    onError: (error, _pageNumber, context) => {
+      if (context !== undefined) {
+        queryClient.setQueryData(
+          LAST_READ_POSITION_QUERY_KEY,
+          context.previous,
+        );
+      }
+      console.warn("Failed to update reading progress:", error);
+    },
+
+    onSettled: () => {
+      queryClient.invalidateQueries({
+        queryKey: LAST_READ_POSITION_QUERY_KEY,
+      });
+    },
+  });
 }

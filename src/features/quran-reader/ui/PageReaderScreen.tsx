@@ -17,8 +17,8 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
-import { ProgressRepository } from "@/entities/reading-progress/api/ProgressRepository";
 import { useSurahs } from "@/hooks/useSurahs";
+import { useUpdateReadingProgress } from "@/hooks/useUpdateReadingProgress";
 import { parsePageNumber } from "@/shared/lib/quran-navigation";
 import { SettingsDrawer } from "../../../components/layout/SettingsDrawer"; // restore for web header
 import { toPageRoute } from "../app/quran-reader-route";
@@ -60,11 +60,12 @@ export function PageReaderScreen() {
   const activeSurah = surahs?.find((s) => s.id === firstAyah?.sura_number);
   const juzNumber = pageData?.meta?.juz_number;
 
+  const { mutate: updateReadingProgress } = useUpdateReadingProgress();
+
   // Save reading progress whenever page changes
   React.useEffect(() => {
-    const repo = new ProgressRepository();
-    repo.updateLastReadPosition(currentPage).catch(console.error);
-  }, [currentPage]);
+    updateReadingProgress(currentPage);
+  }, [currentPage, updateReadingProgress]);
 
   const headerTranslateY = useSharedValue(0);
   const headerOpacity = useSharedValue(1);
